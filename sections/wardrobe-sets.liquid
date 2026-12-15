@@ -1,0 +1,954 @@
+{%- comment -%}
+  Wardrobe Sets — "One wardrobe. Five moods." outfit switcher
+  Arham Mart · Online Store 2.0 section. No apps, no libraries.
+  Product photos: use transparent or off-white featured images (they become the flat-lays).
+  Model photos: full-body cut-outs on a transparent background (PNG/WebP).
+{%- endcomment -%}
+
+{%- liquid
+  assign ws_id = 'ws-' | append: section.id
+  assign set_count = section.blocks.size
+  assign piece_keys = 'product_top,product_bottom,product_shoes' | split: ','
+  assign piece_types = 'Top,Bottom,Shoes' | split: ','
+  assign ink = section.settings.ink
+  assign line_color = ink | color_modify: 'alpha', 0.18
+  assign muted_color = ink | color_modify: 'alpha', 0.68
+  if section.settings.height == 'full'
+    assign ws_height = '100svh'
+  else
+    assign ws_height = '880px'
+  endif
+  if set_count < 10
+    assign set_total = '0' | append: set_count
+  else
+    assign set_total = set_count
+  endif
+-%}
+
+{%- if section.settings.load_fonts -%}
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&display=swap">
+{%- endif -%}
+
+{%- if set_count == 0 -%}
+  {%- if request.design_mode -%}
+    <div class="ws ws--empty" style="--ws-ink: {{ ink }}; --ws-sand: {{ section.settings.sand }};">
+      <p>Add a <strong>Set</strong> block to start building the outfit switcher.</p>
+    </div>
+  {%- endif -%}
+{%- else -%}
+<wardrobe-sets
+  id="{{ ws_id }}"
+  class="ws"
+  data-money-format="{{ shop.money_format | strip_html | escape }}"
+  data-cart-add="{{ routes.cart_add_url }}"
+  data-cart-url="{{ routes.cart_url }}"
+  data-orbit-y="{{ section.settings.orbit_y }}"
+  data-tilt="{{ section.settings.orbit_tilt }}"
+  style="
+    --ws-ink: {{ ink }};
+    --ws-line: {{ line_color }};
+    --ws-muted: {{ muted_color }};
+    --ws-sand: {{ section.settings.sand }};
+    --ws-card-bg: {{ section.settings.card_bg }};
+    --ws-btn-bg: {{ section.settings.btn_bg }};
+    --ws-btn-fg: {{ section.settings.btn_fg }};
+    --ws-btn-outline: {{ section.settings.btn_outline }};
+    --ws-h: {{ ws_height }};
+  "
+>
+  {%- comment -%} Background tones (crossfade) {%- endcomment -%}
+  <div class="ws__bgs" aria-hidden="true">
+    {%- for block in section.blocks -%}
+      <div class="ws__bg{% if forloop.first %} is-active{% endif %}" data-bg style="--ws-tone: {{ block.settings.bg | default: section.settings.sand }};"></div>
+    {%- endfor -%}
+  </div>
+
+  <div class="ws__stage" data-stage>
+    <h2 class="ws__headline">
+      <span>{{ section.settings.headline_1 | escape }}</span>
+      <em>{{ section.settings.headline_2 | escape }}</em>
+    </h2>
+
+    <svg class="ws__ring ws__ring--back" data-ring-back aria-hidden="true" focusable="false"><ellipse fill="none"></ellipse></svg>
+
+    <div class="ws__models">
+      {%- for block in section.blocks -%}
+        {%- assign set_title = block.settings.title | default: block.settings.label | default: 'Set' -%}
+        <div class="ws__model{% if forloop.first %} is-active{% endif %}" data-model>
+          {%- if block.settings.model != blank -%}
+            {%- assign model_alt = block.settings.model.alt | default: set_title -%}
+            {%- if forloop.first -%}
+              {{ block.settings.model | image_url: width: 1400 | image_tag: loading: 'eager', fetchpriority: 'high', widths: '480, 720, 960, 1200, 1400', sizes: '(max-width: 820px) 90vw, 46vw', alt: model_alt }}
+            {%- else -%}
+              {{ block.settings.model | image_url: width: 1400 | image_tag: loading: 'lazy', widths: '480, 720, 960, 1200, 1400', sizes: '(max-width: 820px) 90vw, 46vw', alt: model_alt }}
+            {%- endif -%}
+          {%- else -%}
+            {{ 'lifestyle-2' | placeholder_svg_tag: 'ws__ph' }}
+          {%- endif -%}
+        </div>
+      {%- endfor -%}
+    </div>
+
+    <svg class="ws__ring ws__ring--front" data-ring-front aria-hidden="true" focusable="false"><path fill="none"></path></svg>
+
+    <div class="ws__cards" role="group" aria-label="Choose a set">
+      {%- for block in section.blocks -%}
+        {%- assign set_label = block.settings.label | default: 'Set' -%}
+        {%- assign set_title = block.settings.title | default: set_label -%}
+        <button
+          type="button"
+          class="ws__card{% if forloop.first %} is-active{% endif %}"
+          data-card
+          data-title="{{ set_title | escape }}"
+          aria-pressed="{% if forloop.first %}true{% else %}false{% endif %}"
+          aria-label="Show {{ set_title | escape }}"
+          {{ block.shopify_attributes }}
+        >
+          <span class="ws__flats" aria-hidden="true">
+            {%- for key in piece_keys -%}
+              {%- assign p = block.settings[key] -%}
+              <span class="ws__flat ws__flat--{{ forloop.index }}">
+                {%- if p != blank and p.featured_image -%}
+                  {{ p.featured_image | image_url: width: 240 | image_tag: loading: 'lazy', widths: '120, 240', sizes: '64px', alt: '' }}
+                {%- else -%}
+                  {%- assign ph = 'product-apparel-' | append: forloop.index -%}
+                  {{ ph | placeholder_svg_tag: 'ws__ph' }}
+                {%- endif -%}
+              </span>
+            {%- endfor -%}
+          </span>
+          <span class="ws__card-label">{{ set_label | escape }}</span>
+        </button>
+      {%- endfor -%}
+    </div>
+  </div>
+
+  <div class="ws__info">
+    {%- for block in section.blocks -%}
+      {%- liquid
+        assign set_label = block.settings.label | default: 'Set'
+        assign set_title = block.settings.title | default: set_label
+        assign total = 0
+        assign total_compare = 0
+        assign piece_count = 0
+        for key in piece_keys
+          assign p = block.settings[key]
+          if p != blank
+            assign v = p.selected_or_first_available_variant
+            assign total = total | plus: v.price
+            if v.compare_at_price > v.price
+              assign total_compare = total_compare | plus: v.compare_at_price
+            else
+              assign total_compare = total_compare | plus: v.price
+            endif
+            assign piece_count = piece_count | plus: 1
+          endif
+        endfor
+      -%}
+      <div class="ws__panel" data-panel data-title="{{ set_title | escape }}"{% unless forloop.first %} hidden{% endunless %}>
+        <p class="ws__meta">
+          <span>{% if forloop.index < 10 %}0{% endif %}{{ forloop.index }} / {{ set_total }}</span>
+          {%- if section.settings.collection_label != blank %} · {{ section.settings.collection_label | escape }}{% endif -%}
+        </p>
+        <h3 class="ws__title">{{ set_title | escape }}</h3>
+        {%- if block.settings.description != blank -%}
+          <p class="ws__desc">{{ block.settings.description | escape | newline_to_br }}</p>
+        {%- endif -%}
+
+        {%- if piece_count > 0 -%}
+          <p class="ws__price-row">
+            <span class="ws-vh">Total price</span>
+            <span class="ws__total" data-total>{{ total | money }}</span>
+            <s class="ws__total-compare" data-total-compare{% unless total_compare > total %} hidden{% endunless %}>{{ total_compare | money }}</s>
+            <span class="ws__count">{{ piece_count }} {% if piece_count == 1 %}piece{% else %}pieces{% endif %}</span>
+          </p>
+
+          {%- if section.settings.show_receipt -%}
+            <div class="ws__receipt">
+              <p class="ws__receipt-head">{{ section.settings.receipt_heading | escape }}</p>
+              <ul class="ws__pieces" role="list">
+                {%- for key in piece_keys -%}
+                  {%- assign p = block.settings[key] -%}
+                  {%- if p != blank -%}
+                    {%- assign v = p.selected_or_first_available_variant -%}
+                    {%- assign type_index = forloop.index0 -%}
+                    <li class="ws__piece" data-piece data-price="{{ v.price }}" data-compare="{{ v.compare_at_price | default: 0 }}" data-available="{{ v.available }}">
+                      <span class="ws__piece-type">{{ piece_types[type_index] }}</span>
+                      <a class="ws__piece-name" href="{{ p.url }}">{{ p.title | escape }}</a>
+                      <span class="ws__piece-price" data-piece-price>
+                        {%- if v.compare_at_price > v.price -%}<s>{{ v.compare_at_price | money }}</s> {% endif -%}
+                        {{ v.price | money }}
+                      </span>
+                      <label class="ws__size"{% if p.has_only_default_variant %} hidden{% endif %}>
+                        <span class="ws-vh">{{ p.options.first | default: 'Size' | escape }} for {{ p.title | escape }}</span>
+                        <select data-variant-select>
+                          {%- for variant in p.variants -%}
+                            <option
+                              value="{{ variant.id }}"
+                              data-price="{{ variant.price }}"
+                              data-compare="{{ variant.compare_at_price | default: 0 }}"
+                              data-available="{{ variant.available }}"
+                              {% if variant.id == v.id %}selected{% endif %}
+                              {% unless variant.available %}disabled{% endunless %}
+                            >{{ variant.title | escape }}{% unless variant.available %} — sold out{% endunless %}</option>
+                          {%- endfor -%}
+                        </select>
+                      </label>
+                      <button
+                        type="button"
+                        class="ws__add"
+                        data-piece-add
+                        data-name="{{ p.title | escape }}"
+                        aria-label="Add {{ p.title | escape }} to bag"
+                        {% unless v.available %}disabled{% endunless %}
+                      ><span aria-hidden="true">+</span></button>
+                    </li>
+                  {%- endif -%}
+                {%- endfor -%}
+              </ul>
+            </div>
+          {%- endif -%}
+        {%- endif -%}
+      </div>
+    {%- endfor -%}
+
+    <div class="ws__actions">
+      <button type="button" class="ws__btn ws__btn--solid" data-add-look>{{ section.settings.add_label | escape }}</button>
+      <button type="button" class="ws__btn ws__btn--outline" data-next>{{ section.settings.next_label | escape }}</button>
+    </div>
+    <p class="ws-vh" aria-live="polite" data-announce></p>
+  </div>
+
+  <div class="ws__toast" data-toast role="status" aria-live="polite" aria-atomic="true">
+    <span data-toast-msg></span>
+    <a class="ws__toast-link" href="{{ routes.cart_url }}" data-toast-link>View bag</a>
+  </div>
+</wardrobe-sets>
+{%- endif -%}
+
+{% stylesheet %}
+  .ws {
+    --ws-display: 'Instrument Serif', 'Times New Roman', Georgia, serif;
+    --ws-ui: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    --ws-card-size: 80px;
+    --ws-pad: 20px;
+    --ws-ease: cubic-bezier(.2, .7, .1, 1);
+    position: relative;
+    display: block;
+    isolation: isolate;
+    overflow: hidden;
+    color: var(--ws-ink);
+    background: var(--ws-sand);
+    font-family: var(--ws-ui);
+    padding-bottom: 36px;
+    -webkit-font-smoothing: antialiased;
+  }
+  .ws *, .ws *::before, .ws *::after { box-sizing: border-box; }
+  .ws [hidden] { display: none !important; }
+  .ws--empty { padding: 60px 20px; text-align: center; font-family: system-ui, sans-serif; }
+  .ws-vh {
+    position: absolute !important; width: 1px; height: 1px; margin: -1px; padding: 0;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
+
+  /* Background tones */
+  .ws__bgs { position: absolute; inset: 0; z-index: -1; }
+  .ws__bg { position: absolute; inset: 0; background: var(--ws-tone); opacity: 0; transition: opacity .9s ease; }
+  .ws__bg.is-active { opacity: 1; }
+
+  /* Stage */
+  .ws__stage { position: relative; height: clamp(480px, 132vw, 620px); }
+  .ws__headline {
+    position: absolute; left: 0; right: 0; top: 26px; z-index: 3; margin: 0;
+    font-family: var(--ws-display); font-weight: 400; text-align: center;
+    font-size: clamp(44px, 14.4vw, 76px); line-height: .86; letter-spacing: -.035em;
+    color: var(--ws-ink); pointer-events: none;
+  }
+  .ws__headline span, .ws__headline em { display: block; }
+  .ws__headline em { font-style: italic; }
+
+  .ws__ring { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+  .ws__ring ellipse, .ws__ring path { stroke: var(--ws-ink); stroke-width: 1; }
+  .ws__ring--back { z-index: 4; opacity: .3; }
+  .ws__ring--front { z-index: 25; opacity: .55; }
+
+  .ws__models { position: absolute; left: 6%; right: 6%; top: 15%; bottom: 0; }
+  .ws__model {
+    position: absolute; inset: 0; z-index: 20; pointer-events: none;
+    opacity: 0; transform: translate3d(0, 0, 0);
+    transition: opacity .6s ease, transform .9s var(--ws-ease);
+  }
+  .ws__model.is-entering { opacity: 0; transform: translate3d(calc(var(--ws-dir, 1) * 9%), 0, 0); }
+  .ws__model.is-active { opacity: 1; transform: none; }
+  .ws__model.is-leaving { opacity: 0; transform: translate3d(calc(var(--ws-dir, 1) * -9%), 0, 0); }
+  .ws__model img, .ws__model svg {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    object-fit: contain; object-position: 50% 100%; display: block;
+  }
+  .ws__model svg { opacity: .35; }
+
+  /* Orbit cards */
+  .ws__cards { position: absolute; inset: 0; pointer-events: none; }
+  .ws__card {
+    position: absolute; left: 0; top: 0; margin: 0;
+    width: var(--ws-card-size); height: var(--ws-card-size);
+    display: flex; flex-direction: column; padding: 6px 6px 5px;
+    background: var(--ws-card-bg); color: var(--ws-ink);
+    border: 0; border-radius: 0; cursor: pointer; pointer-events: auto;
+    font: inherit; transform-origin: 50% 50%;
+    box-shadow: 0 12px 26px -16px rgba(29, 26, 23, .45);
+    transition: box-shadow .3s ease;
+    will-change: transform, opacity;
+    visibility: hidden;
+  }
+  .ws.is-ready .ws__card { visibility: visible; }
+  .ws__card.is-active { box-shadow: 0 0 0 1px var(--ws-ink), 0 16px 32px -16px rgba(29, 26, 23, .5); }
+  .ws__card:focus-visible { outline: 2px solid var(--ws-ink); outline-offset: 4px; }
+  .ws__flats {
+    flex: 1; min-height: 0; display: grid; gap: 2px;
+    grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr;
+  }
+  .ws__flat { position: relative; min-width: 0; min-height: 0; }
+  .ws__flat--1 { grid-row: 1 / span 2; }
+  .ws__flat img, .ws__flat svg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; }
+  .ws__flat svg { opacity: .4; }
+  .ws__card-label {
+    display: block; margin-top: 3px; text-align: center;
+    font-size: 7.5px; font-weight: 500; letter-spacing: .2em; text-transform: uppercase; line-height: 1.2;
+  }
+  .ws__cards.is-fading { animation: wsFade .3s ease both; }
+
+  /* Info */
+  .ws__info { position: relative; z-index: 40; padding: 0 var(--ws-pad); margin-top: 6px; }
+  .ws__panel:not([hidden]) > * { animation: wsRise .6s var(--ws-ease) both; }
+  .ws__panel > *:nth-child(2) { animation-delay: .05s; }
+  .ws__panel > *:nth-child(3) { animation-delay: .1s; }
+  .ws__panel > *:nth-child(4) { animation-delay: .15s; }
+  .ws__panel > *:nth-child(5) { animation-delay: .2s; }
+
+  .ws__meta { margin: 0; font-size: 11px; font-weight: 500; letter-spacing: .18em; text-transform: uppercase; }
+  .ws__title {
+    margin: 8px 0 10px; font-family: var(--ws-display); font-weight: 400;
+    font-size: 40px; line-height: .95; letter-spacing: -.02em;
+  }
+  .ws__desc { margin: 0; max-width: 36ch; font-size: 14px; line-height: 1.5; color: var(--ws-muted); }
+  .ws__price-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 18px 0 0; }
+  .ws__total { font-family: var(--ws-display); font-size: 38px; line-height: 1; letter-spacing: -.01em; }
+  .ws__total-compare { font-size: 14px; color: var(--ws-muted); }
+  .ws__count { font-size: 10px; font-weight: 500; letter-spacing: .2em; text-transform: uppercase; }
+
+  /* Receipt (compact list on mobile) */
+  .ws__receipt { margin-top: 16px; border-top: 1px solid var(--ws-line); }
+  .ws__receipt-head { margin: 12px 0 2px; font-size: 10px; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; }
+  .ws__pieces { list-style: none; margin: 0; padding: 0; }
+  .ws__piece {
+    display: grid; align-items: center; gap: 8px;
+    grid-template-columns: minmax(0, 1fr) auto auto 34px;
+    grid-template-areas: "name size price add";
+    padding: 10px 0; border-bottom: 1px solid var(--ws-line);
+  }
+  .ws__piece-type { display: none; grid-area: type; font-size: 9px; font-weight: 500; letter-spacing: .2em; text-transform: uppercase; color: var(--ws-muted); }
+  .ws__piece-name { grid-area: name; font-size: 13px; color: inherit; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ws__piece-name:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .ws__piece-price { grid-area: price; font-size: 13px; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; min-width: 84px; }
+  .ws__piece-price s { display: none; color: var(--ws-muted); font-size: 11px; margin-right: 4px; }
+  .ws__size { grid-area: size; }
+  .ws__size select {
+    appearance: none; -webkit-appearance: none; height: 32px; width: 66px;
+    padding: 0 22px 0 8px; border: 1px solid var(--ws-line); border-radius: 0;
+    background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5' viewBox='0 0 8 5'%3E%3Cpath d='M1 1l3 3 3-3' fill='none' stroke='%231d1a17'/%3E%3C/svg%3E") no-repeat right 8px center;
+    color: inherit; font: 500 12px/1 var(--ws-ui); cursor: pointer;
+  }
+  .ws__add {
+    grid-area: add; width: 34px; height: 32px; padding: 0;
+    display: inline-flex; align-items: center; justify-content: center;
+    border: 1px solid var(--ws-ink); border-radius: 0; background: transparent; color: var(--ws-ink);
+    font: 400 18px/1 var(--ws-ui); cursor: pointer; transition: background .2s, color .2s;
+  }
+  .ws__add:hover:not(:disabled) { background: var(--ws-ink); color: var(--ws-card-bg); }
+  .ws__add:disabled { opacity: .3; cursor: not-allowed; }
+
+  /* Buttons */
+  .ws__actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 20px; }
+  .ws__btn {
+    height: 52px; padding: 0 22px; border-radius: 0; cursor: pointer;
+    font: 500 12px/1 var(--ws-ui); letter-spacing: .16em; text-transform: uppercase;
+    transition: background .2s, color .2s, opacity .2s;
+  }
+  .ws__btn--solid { background: var(--ws-btn-bg); color: var(--ws-btn-fg); border: 1px solid var(--ws-btn-bg); }
+  .ws__btn--solid:hover:not(:disabled) { opacity: .86; }
+  .ws__btn--outline { background: transparent; color: var(--ws-btn-outline); border: 1px solid var(--ws-btn-outline); }
+  .ws__btn--outline:hover { background: var(--ws-btn-outline); color: var(--ws-card-bg); }
+  .ws__btn:disabled { opacity: .4; cursor: not-allowed; }
+  .ws__btn[aria-busy="true"], .ws__add[aria-busy="true"] { animation: wsPulse 1s ease-in-out infinite; }
+  .ws a:focus-visible, .ws select:focus-visible, .ws__btn:focus-visible, .ws__add:focus-visible {
+    outline: 2px solid var(--ws-ink); outline-offset: 3px;
+  }
+
+  /* Toast */
+  .ws__toast {
+    position: fixed; left: 50%; bottom: 20px; z-index: 1000;
+    display: flex; align-items: center; gap: 10px; width: max-content; max-width: calc(100vw - 32px); white-space: nowrap;
+    padding: 14px 18px; background: var(--ws-ink); color: var(--ws-card-bg);
+    font: 400 13px/1.3 var(--ws-ui); letter-spacing: .02em;
+    opacity: 0; transform: translate(-50%, 12px); pointer-events: none;
+    transition: opacity .3s ease, transform .3s ease;
+  }
+  .ws__toast.is-visible { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+  .ws__toast-link { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+  .ws__toast-link::before { content: '·'; display: inline-block; margin-right: 10px; text-decoration: none; }
+  .ws__toast-link:focus-visible { outline: 2px solid var(--ws-card-bg); outline-offset: 2px; }
+
+  @keyframes wsRise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  @keyframes wsFade { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes wsPulse { 50% { opacity: .6; } }
+
+  /* Desktop */
+  @media (min-width: 821px) {
+    .ws { --ws-card-size: 120px; --ws-pad: clamp(24px, 3.4vw, 56px); min-height: max(720px, var(--ws-h)); padding-bottom: 0; }
+    .ws__stage { position: absolute; inset: 0; height: auto; }
+    .ws__headline { top: clamp(56px, 9vh, 104px); font-size: clamp(72px, 10.4vw, 150px); letter-spacing: -.04em; }
+    .ws__models { left: 26%; right: 26%; top: 8%; }
+    .ws__card { padding: 9px 9px 7px; }
+    .ws__card-label { font-size: 9px; margin-top: 5px; }
+    .ws__flats { gap: 4px; }
+
+    .ws__info {
+      position: absolute; inset: 0; margin: 0; padding: var(--ws-pad);
+      display: grid; column-gap: 24px; pointer-events: none;
+      grid-template-columns: minmax(0, 400px) 1fr minmax(0, 290px);
+      grid-template-rows: auto 1fr auto auto auto auto auto;
+    }
+    .ws__panel { display: contents; }
+    .ws__panel > *, .ws__actions { pointer-events: auto; grid-column: 1; }
+    .ws__meta { grid-row: 3; }
+    .ws__title { grid-row: 4; font-size: 56px; margin: 10px 0 12px; }
+    .ws__desc { grid-row: 5; }
+    .ws__price-row { grid-row: 6; margin-top: 22px; }
+    .ws__total { font-size: 44px; }
+    .ws__actions { grid-row: 7; display: flex; gap: 10px; margin-top: 22px; }
+    .ws__btn { min-width: 168px; }
+
+    .ws__panel > .ws__receipt {
+      grid-column: 3; grid-row: 1; align-self: start;
+      margin: 0; border: 0; padding: 16px 18px 6px;
+      background: var(--ws-card-bg); box-shadow: 0 18px 40px -28px rgba(29, 26, 23, .5);
+    }
+    .ws__receipt-head { margin: 0 0 4px; }
+    .ws__piece {
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas: "type price" "name name" "size add";
+      gap: 6px 10px; padding: 12px 0;
+    }
+    .ws__piece:last-child { border-bottom: 0; }
+    .ws__piece-type { display: block; }
+    .ws__piece-price s { display: inline; }
+    .ws__size select { width: auto; min-width: 92px; max-width: 160px; }
+    .ws__add { justify-self: end; }
+    .ws__toast { left: auto; right: 24px; bottom: 24px; transform: translateY(12px); }
+    .ws__toast.is-visible { transform: none; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ws__model, .ws__model.is-entering, .ws__model.is-leaving { transform: none !important; transition: opacity .25s ease; }
+    .ws__bg { transition-duration: .25s; }
+    .ws__panel:not([hidden]) > * { animation: wsFade .2s ease both; animation-delay: 0s !important; }
+    .ws__toast, .ws__toast.is-visible { transition: opacity .2s ease; }
+    .ws__btn[aria-busy="true"], .ws__add[aria-busy="true"] { animation: none; opacity: .6; }
+  }
+{% endstylesheet %}
+
+{% javascript %}
+  (function () {
+    if (!window.customElements || customElements.get('wardrobe-sets')) return;
+
+    var TOKEN = /\{\{\s*(\w+)\s*\}\}/;
+
+    function groupNumber(cents, decimals, thousands, decimal) {
+      var fixed = (cents / 100).toFixed(decimals).split('.');
+      var whole = fixed[0].replace(/\B(?=(\d{3})+(?!\d))/g, thousands);
+      return fixed[1] ? whole + decimal + fixed[1] : whole;
+    }
+
+    function formatMoney(cents, format) {
+      cents = parseInt(cents, 10) || 0;
+      format = format || '';
+      var match = format.match(TOKEN);
+      var key = match ? match[1] : 'amount';
+      var value;
+      switch (key) {
+        case 'amount_no_decimals': value = groupNumber(cents, 0, ',', '.'); break;
+        case 'amount_with_comma_separator': value = groupNumber(cents, 2, '.', ','); break;
+        case 'amount_no_decimals_with_comma_separator': value = groupNumber(cents, 0, '.', ','); break;
+        case 'amount_with_apostrophe_separator': value = groupNumber(cents, 2, "'", '.'); break;
+        case 'amount_no_decimals_with_space_separator': value = groupNumber(cents, 0, ' ', ','); break;
+        case 'amount_with_space_separator': value = groupNumber(cents, 2, ' ', ','); break;
+        case 'amount_with_period_and_space_separator': value = groupNumber(cents, 2, ' ', '.'); break;
+        default: value = groupNumber(cents, 2, ',', '.');
+      }
+      return match ? format.replace(match[0], value) : value;
+    }
+
+    function easeInOut(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+
+    class WardrobeSets extends HTMLElement {
+      connectedCallback() {
+        if (this._ready) return;
+        this._ready = true;
+
+        var qa = (s) => Array.prototype.slice.call(this.querySelectorAll(s));
+        this.stage = this.querySelector('[data-stage]');
+        this.cards = qa('[data-card]');
+        this.models = qa('[data-model]');
+        this.bgs = qa('[data-bg]');
+        this.panels = qa('[data-panel]');
+        this.n = this.cards.length;
+        if (!this.n || !this.stage) return;
+
+        this.index = 0;
+        this.rot = 0;
+        this.rotTarget = 0;
+        this.ringBack = this.querySelector('[data-ring-back]');
+        this.ringFront = this.querySelector('[data-ring-front]');
+        this.cardsWrap = this.querySelector('.ws__cards');
+        this.nextBtn = this.querySelector('[data-next]');
+        this.lookBtn = this.querySelector('[data-add-look]');
+        this.announcer = this.querySelector('[data-announce]');
+        this.toast = this.querySelector('[data-toast]');
+        this.toastMsg = this.querySelector('[data-toast-msg]');
+        this.toastLink = this.querySelector('[data-toast-link]');
+        this.moneyFormat = this.dataset.moneyFormat || '';
+        this.mqReduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+        this.mqMobile = window.matchMedia('(max-width: 820px)');
+
+        this.cards.forEach((card, i) => card.addEventListener('click', () => this.go(i)));
+        if (this.nextBtn) this.nextBtn.addEventListener('click', () => this.go(this.index + 1, 1));
+        if (this.lookBtn) this.lookBtn.addEventListener('click', () => this.addLook());
+
+        this.addEventListener('change', (e) => {
+          if (e.target.matches('[data-variant-select]')) this.onVariant(e.target);
+        });
+        this.addEventListener('click', (e) => {
+          var btn = e.target.closest('[data-piece-add]');
+          if (btn && this.contains(btn)) this.addPiece(btn);
+        });
+        this.addEventListener('keydown', (e) => this.onKey(e));
+
+        this._onBlockSelect = (e) => {
+          var i = this.cards.indexOf(e.target);
+          if (i > -1) this.go(i);
+        };
+        document.addEventListener('shopify:block:select', this._onBlockSelect);
+
+        this._onResize = () => this.measure();
+        if ('ResizeObserver' in window) {
+          this._ro = new ResizeObserver(this._onResize);
+          this._ro.observe(this.stage);
+        } else {
+          window.addEventListener('resize', this._onResize);
+        }
+
+        this.panels.forEach((p) => this.updateTotal(p));
+        this.syncUi();
+        this.measure();
+        this.preloadNext();
+        this.classList.add('is-ready');
+      }
+
+      disconnectedCallback() {
+        if (this._ro) this._ro.disconnect();
+        window.removeEventListener('resize', this._onResize);
+        document.removeEventListener('shopify:block:select', this._onBlockSelect);
+        cancelAnimationFrame(this._raf);
+        clearTimeout(this._toastTimer);
+        this._ready = false;
+      }
+
+      /* ---------- Orbit geometry ---------- */
+      measure() {
+        var w = this.stage.clientWidth;
+        var h = this.stage.clientHeight;
+        if (!w || !h) return;
+        var mobile = this.mqMobile.matches;
+        var oy = parseFloat(this.dataset.orbitY) || 54;
+        this.cardSize = parseFloat(getComputedStyle(this).getPropertyValue('--ws-card-size')) || (mobile ? 80 : 120);
+        this.cx = w / 2;
+        this.cy = h * (mobile ? oy + 4 : oy) / 100;
+        this.rx = mobile ? Math.min(w * 0.4, 210) : Math.min(w * 0.27, 390);
+        this.ry = this.rx * (mobile ? 0.3 : 0.24);
+        this.tilt = (parseFloat(this.dataset.tilt) || 0) * (mobile ? 0.6 : 1);
+        this.drawRings(w, h);
+        this.layout();
+      }
+
+      drawRings(w, h) {
+        var rot = 'rotate(' + this.tilt + ' ' + this.cx + ' ' + this.cy + ')';
+        [this.ringBack, this.ringFront].forEach((svg) => {
+          if (svg) svg.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
+        });
+        var el = this.ringBack && this.ringBack.querySelector('ellipse');
+        if (el) {
+          el.setAttribute('cx', this.cx);
+          el.setAttribute('cy', this.cy);
+          el.setAttribute('rx', this.rx);
+          el.setAttribute('ry', this.ry);
+          el.setAttribute('transform', rot);
+        }
+        var path = this.ringFront && this.ringFront.querySelector('path');
+        if (path) {
+          path.setAttribute('d', 'M ' + (this.cx - this.rx) + ' ' + this.cy + ' A ' + this.rx + ' ' + this.ry + ' 0 0 0 ' + (this.cx + this.rx) + ' ' + this.cy);
+          path.setAttribute('transform', rot);
+        }
+      }
+
+      layout() {
+        if (this.rx === undefined) return;
+        var step = (Math.PI * 2) / this.n;
+        var t = (this.tilt * Math.PI) / 180;
+        var cos = Math.cos(t), sin = Math.sin(t);
+        var half = this.cardSize / 2;
+        this.cards.forEach((card, i) => {
+          var a = Math.PI / 2 + (i - this.rot) * step;
+          var ex = this.rx * Math.cos(a);
+          var ey = this.ry * Math.sin(a);
+          var x = this.cx + ex * cos - ey * sin;
+          var y = this.cy + ex * sin + ey * cos;
+          var depth = Math.sin(a);
+          var k = (depth + 1) / 2;
+          var scale = 0.66 + 0.34 * k;
+          card.style.transform = 'translate3d(' + (x - half).toFixed(2) + 'px,' + (y - half).toFixed(2) + 'px,0) scale(' + scale.toFixed(3) + ')';
+          card.style.opacity = (0.42 + 0.58 * k).toFixed(3);
+          card.style.zIndex = depth > 0.01 ? 30 + Math.round(depth * 10) : 10 + Math.round(k * 8);
+        });
+      }
+
+      rotateTo(end) {
+        cancelAnimationFrame(this._raf);
+        if (this.mqReduce.matches) {
+          this.rot = end;
+          this.layout();
+          if (this.cardsWrap) {
+            this.cardsWrap.classList.remove('is-fading');
+            void this.cardsWrap.offsetWidth;
+            this.cardsWrap.classList.add('is-fading');
+          }
+          return;
+        }
+        var start = this.rot;
+        var dist = Math.abs(end - start);
+        var dur = Math.min(1300, 650 + 170 * dist);
+        var t0 = performance.now();
+        var tick = (now) => {
+          var p = Math.min(1, (now - t0) / dur);
+          this.rot = start + (end - start) * easeInOut(p);
+          this.layout();
+          if (p < 1) this._raf = requestAnimationFrame(tick);
+        };
+        this._raf = requestAnimationFrame(tick);
+      }
+
+      /* ---------- Switching sets ---------- */
+      go(target, dir) {
+        var n = this.n;
+        target = ((target % n) + n) % n;
+        if (target === this.index) return;
+        var diff = target - this.index;
+        if (dir > 0 && diff < 0) diff += n;
+        else if (dir < 0 && diff > 0) diff -= n;
+        else if (!dir) {
+          if (diff > n / 2) diff -= n;
+          if (diff < -n / 2) diff += n;
+        }
+        var d = diff > 0 ? 1 : -1;
+        var prev = this.index;
+        this.index = target;
+        this.rotTarget += diff;
+        this.rotateTo(this.rotTarget);
+        this.swapModel(prev, target, d);
+        this.syncUi();
+        this.preloadNext();
+        if (this.announcer) this.announcer.textContent = 'Now showing ' + (this.panels[target] ? this.panels[target].dataset.title : '');
+      }
+
+      swapModel(from, to, d) {
+        this.models.forEach((m, i) => {
+          if (i !== from && i !== to) m.classList.remove('is-active', 'is-leaving', 'is-entering');
+        });
+        var out = this.models[from];
+        var inn = this.models[to];
+        if (out) {
+          out.style.setProperty('--ws-dir', d);
+          out.classList.remove('is-active', 'is-entering');
+          out.classList.add('is-leaving');
+          clearTimeout(out._t);
+          out._t = setTimeout(() => out.classList.remove('is-leaving'), 950);
+        }
+        if (inn) {
+          clearTimeout(inn._t);
+          inn.style.setProperty('--ws-dir', d);
+          inn.style.transition = 'none';
+          inn.classList.remove('is-leaving', 'is-active');
+          inn.classList.add('is-entering');
+          void inn.offsetWidth;
+          inn.style.transition = '';
+          inn.classList.remove('is-entering');
+          inn.classList.add('is-active');
+        }
+      }
+
+      syncUi() {
+        var i = this.index;
+        this.bgs.forEach((b, j) => b.classList.toggle('is-active', j === i));
+        this.panels.forEach((p, j) => { p.hidden = j !== i; });
+        this.cards.forEach((c, j) => {
+          c.classList.toggle('is-active', j === i);
+          c.setAttribute('aria-pressed', j === i ? 'true' : 'false');
+        });
+        if (this.nextBtn && this.n > 1) {
+          var next = this.panels[(i + 1) % this.n];
+          this.nextBtn.setAttribute('aria-label', 'Next set: ' + (next ? next.dataset.title : ''));
+        } else if (this.nextBtn) {
+          this.nextBtn.hidden = true;
+        }
+        this.updateLookBtn();
+      }
+
+      preloadNext() {
+        var m = this.models[(this.index + 1) % this.n];
+        var img = m && m.querySelector('img[loading="lazy"]');
+        if (img) img.loading = 'eager';
+      }
+
+      onKey(e) {
+        if (e.target.closest('select, input, textarea, [contenteditable="true"]')) return;
+        var d = 0;
+        if (e.key === 'ArrowRight' || e.key === 'ArrowDown') d = 1;
+        else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') d = -1;
+        if (!d) return;
+        e.preventDefault();
+        var onCard = e.target.matches('[data-card]');
+        this.go(this.index + d, d);
+        if (onCard) this.cards[this.index].focus({ preventScroll: true });
+      }
+
+      /* ---------- Prices ---------- */
+      priceHtml(price, compare) {
+        var html = '';
+        if (compare > price) html += '<s>' + formatMoney(compare, this.moneyFormat) + '</s> ';
+        return html + formatMoney(price, this.moneyFormat);
+      }
+
+      onVariant(select) {
+        var piece = select.closest('[data-piece]');
+        var opt = select.options[select.selectedIndex];
+        if (!piece || !opt) return;
+        var price = parseInt(opt.dataset.price, 10) || 0;
+        var compare = parseInt(opt.dataset.compare, 10) || 0;
+        var available = opt.dataset.available === 'true' && !opt.disabled;
+        piece.dataset.price = price;
+        piece.dataset.compare = compare;
+        piece.dataset.available = available ? 'true' : 'false';
+        var priceEl = piece.querySelector('[data-piece-price]');
+        if (priceEl) priceEl.innerHTML = this.priceHtml(price, compare);
+        var add = piece.querySelector('[data-piece-add]');
+        if (add) add.disabled = !available;
+        this.updateTotal(piece.closest('[data-panel]'));
+        this.updateLookBtn();
+      }
+
+      updateTotal(panel) {
+        if (!panel) return;
+        var total = 0, compareTotal = 0;
+        panel.querySelectorAll('[data-piece]').forEach((p) => {
+          var price = parseInt(p.dataset.price, 10) || 0;
+          var compare = parseInt(p.dataset.compare, 10) || 0;
+          total += price;
+          compareTotal += compare > price ? compare : price;
+        });
+        if (!panel.querySelector('[data-piece]')) return;
+        var t = panel.querySelector('[data-total]');
+        var c = panel.querySelector('[data-total-compare]');
+        if (t) t.innerHTML = formatMoney(total, this.moneyFormat);
+        if (c) {
+          c.innerHTML = formatMoney(compareTotal, this.moneyFormat);
+          c.hidden = !(compareTotal > total);
+        }
+      }
+
+      lookItems() {
+        var panel = this.panels[this.index];
+        if (!panel) return [];
+        var items = [];
+        panel.querySelectorAll('[data-piece]').forEach((p) => {
+          var sel = p.querySelector('[data-variant-select]');
+          if (sel && p.dataset.available === 'true') items.push({ id: parseInt(sel.value, 10), quantity: 1 });
+        });
+        return items;
+      }
+
+      updateLookBtn() {
+        if (!this.lookBtn || this.lookBtn.getAttribute('aria-busy') === 'true') return;
+        var items = this.lookItems();
+        var panel = this.panels[this.index];
+        this.lookBtn.disabled = items.length === 0;
+        this.lookBtn.setAttribute('aria-label', items.length
+          ? 'Add the look: ' + items.length + ' pieces of ' + (panel ? panel.dataset.title : '') + ' to bag'
+          : 'This set is not available');
+      }
+
+      /* ---------- Cart ---------- */
+      addPiece(btn) {
+        var piece = btn.closest('[data-piece]');
+        var sel = piece && piece.querySelector('[data-variant-select]');
+        if (!sel || piece.dataset.available !== 'true') return;
+        this.addItems([{ id: parseInt(sel.value, 10), quantity: 1 }], btn, btn.dataset.name || 'Item');
+      }
+
+      addLook() {
+        var items = this.lookItems();
+        if (!items.length) return;
+        var panel = this.panels[this.index];
+        this.addItems(items, this.lookBtn, panel ? panel.dataset.title : 'The look');
+      }
+
+      async addItems(items, btn, label) {
+        if (!btn || btn.getAttribute('aria-busy') === 'true') return;
+        btn.setAttribute('aria-busy', 'true');
+        btn.disabled = true;
+        var ok = false;
+        try {
+          var res = await fetch((this.dataset.cartAdd || '/cart/add') + '.js', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            body: JSON.stringify({ items: items, sections: 'cart-icon-bubble', sections_url: window.location.pathname })
+          });
+          var data = await res.json().catch(() => ({}));
+          if (!res.ok || data.status) throw new Error(data.description || data.message || 'Sorry, that could not be added.');
+          ok = true;
+          this.renderSections(data.sections);
+          this.refreshCount();
+          this.showToast(true, label);
+        } catch (err) {
+          this.showToast(false, err && err.message ? err.message : 'Sorry, that could not be added.');
+        } finally {
+          btn.removeAttribute('aria-busy');
+          if (btn === this.lookBtn) {
+            this.updateLookBtn();
+          } else {
+            var piece = btn.closest('[data-piece]');
+            btn.disabled = !(piece && piece.dataset.available === 'true');
+          }
+        }
+        return ok;
+      }
+
+      renderSections(sections) {
+        if (!sections || !sections['cart-icon-bubble']) return;
+        var target = document.getElementById('cart-icon-bubble');
+        if (!target) return;
+        var doc = new DOMParser().parseFromString(sections['cart-icon-bubble'], 'text/html');
+        var src = doc.querySelector('.shopify-section') || doc.body;
+        target.innerHTML = src.innerHTML;
+      }
+
+      refreshCount() {
+        fetch((this.dataset.cartUrl || '/cart') + '.js', { headers: { Accept: 'application/json' } })
+          .then((r) => r.json())
+          .then((cart) => {
+            document.querySelectorAll('[data-cart-count], .cart-count, .cart-count-bubble span[aria-hidden="true"]').forEach((el) => {
+              el.textContent = cart.item_count;
+            });
+            document.dispatchEvent(new CustomEvent('cart:updated', { bubbles: true, detail: { cart: cart } }));
+          })
+          .catch(() => {});
+      }
+
+      showToast(success, text) {
+        if (!this.toast) return;
+        clearTimeout(this._toastTimer);
+        if (success) {
+          this.toastMsg.innerHTML = '<span class="ws-vh"></span>Added to your bag';
+          this.toastMsg.firstChild.textContent = text + ' — ';
+          this.toastLink.hidden = false;
+        } else {
+          this.toastMsg.textContent = text;
+          this.toastLink.hidden = true;
+        }
+        this.toast.classList.add('is-visible');
+        this._toastTimer = setTimeout(() => this.toast.classList.remove('is-visible'), 4500);
+      }
+    }
+
+    customElements.define('wardrobe-sets', WardrobeSets);
+  })();
+{% endjavascript %}
+
+{% schema %}
+{
+  "name": "Wardrobe sets",
+  "tag": "section",
+  "class": "section-wardrobe-sets",
+  "max_blocks": 8,
+  "settings": [
+    { "type": "header", "content": "Headline" },
+    { "type": "text", "id": "headline_1", "label": "Headline line 1", "default": "One wardrobe." },
+    { "type": "text", "id": "headline_2", "label": "Headline line 2 (italic)", "default": "Five moods." },
+    { "type": "text", "id": "collection_label", "label": "Collection label", "default": "Resort 2027" },
+    { "type": "header", "content": "Now wearing card" },
+    { "type": "checkbox", "id": "show_receipt", "label": "Show \"Now wearing\" card", "default": true },
+    { "type": "text", "id": "receipt_heading", "label": "Card heading", "default": "Now wearing" },
+    { "type": "header", "content": "Buttons" },
+    { "type": "text", "id": "add_label", "label": "Add the look button label", "default": "Add to bag" },
+    { "type": "text", "id": "next_label", "label": "Next button label", "default": "Next →" },
+    { "type": "color", "id": "btn_bg", "label": "Solid button background", "default": "#1d1a17" },
+    { "type": "color", "id": "btn_fg", "label": "Solid button text", "default": "#f6f1e8" },
+    { "type": "color", "id": "btn_outline", "label": "Outline button color", "default": "#1d1a17" },
+    { "type": "header", "content": "Colors" },
+    { "type": "color", "id": "ink", "label": "Ink (text and lines)", "default": "#1d1a17" },
+    { "type": "color", "id": "sand", "label": "Default background", "default": "#e9dfd0" },
+    { "type": "color", "id": "card_bg", "label": "Card background", "default": "#f6f1e8" },
+    { "type": "header", "content": "Layout" },
+    {
+      "type": "select", "id": "height", "label": "Section height", "default": "full",
+      "options": [
+        { "value": "full", "label": "Full screen" },
+        { "value": "large", "label": "Large (880px)" }
+      ]
+    },
+    { "type": "range", "id": "orbit_y", "label": "Orbit height (waist line)", "min": 40, "max": 70, "step": 1, "unit": "%", "default": 54 },
+    { "type": "range", "id": "orbit_tilt", "label": "Orbit tilt", "min": -15, "max": 15, "step": 1, "unit": "°", "default": 6 },
+    { "type": "checkbox", "id": "load_fonts", "label": "Load Instrument Serif + Inter from Google Fonts", "default": true, "info": "Turn off to use your theme fonts as fallback." }
+  ],
+  "blocks": [
+    {
+      "type": "set",
+      "name": "Set",
+      "settings": [
+        { "type": "image_picker", "id": "model", "label": "Model image", "info": "Full-body cut-out on a transparent background (PNG or WebP), at least 1400px tall." },
+        { "type": "text", "id": "label", "label": "Card label", "default": "Sand" },
+        { "type": "text", "id": "title", "label": "Title", "default": "The Sand set" },
+        { "type": "textarea", "id": "description", "label": "Description", "info": "Keep it to about two lines." },
+        { "type": "color", "id": "bg", "label": "Background tone", "default": "#e9dfd0" },
+        { "type": "header", "content": "Pieces", "info": "Each product's featured image becomes the flat-lay in the card. Use transparent or off-white product photos." },
+        { "type": "product", "id": "product_top", "label": "Top" },
+        { "type": "product", "id": "product_bottom", "label": "Bottom" },
+        { "type": "product", "id": "product_shoes", "label": "Shoes" }
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "name": "Wardrobe sets",
+      "blocks": [
+        { "type": "set", "settings": { "label": "Sand", "title": "The Sand set", "bg": "#e9dfd0", "description": "Washed linen and soft suede in the colour of dry dunes.\nMade for long lunches and slow afternoons." } },
+        { "type": "set", "settings": { "label": "Terracotta", "title": "The Terracotta set", "bg": "#e8cdbb", "description": "Sun-baked clay tones, a relaxed shirt, wide trousers.\nWarm, grounded and easy after dark." } },
+        { "type": "set", "settings": { "label": "Ink", "title": "The Ink set", "bg": "#d9d5cf", "description": "Deep ink tailoring that travels well.\nOne jacket, one trouser, one loafer." } },
+        { "type": "set", "settings": { "label": "Sky", "title": "The Sky set", "bg": "#d9e3e7", "description": "Pale blue cotton and crisp white.\nThe lightest set for the brightest days." } },
+        { "type": "set", "settings": { "label": "Butter", "title": "The Butter set", "bg": "#efe5c6", "description": "Soft butter knits with a cream trouser.\nQuietly bright, made for weekends by the sea." } }
+      ]
+    }
+  ]
+}
+{% endschema %}
